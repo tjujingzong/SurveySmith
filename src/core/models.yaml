@@ -1,0 +1,80 @@
+# 可选模型提供商
+model-provider:
+  - siliconflow
+  - openai
+  - dashscope
+  - ark
+  - deepseek
+  - glm
+
+# 项目默认使用的模型和嵌入模型配置
+# default-model:
+#   model-provider: siliconflow
+#   model: Qwen/Qwen3-32B
+default-model:
+  model-provider: glm
+  model: glm-4.7
+
+default-embedding-model:
+  model-provider: local-embedding
+  model: bge-large-en-v1.5
+  dimension: 1024
+
+embedding-model:
+  model-provider: local-embedding
+  model: bge-large-en-v1.5
+  dimension: 1024
+
+# 项目模块具体使用的模型和嵌入模型配置（可选）
+# 若不配置，将回退到 default-model
+reading-model:
+  model-provider: siliconflow
+  model: Qwen/Qwen3.5-35B-A3B
+
+writing-model:
+  model-provider: siliconflow
+  model: Qwen/Qwen3.5-35B-A3B
+
+chroma-embedding-model:
+  model-provider: local-embedding
+  model: bge-large-en-v1.5
+  dimension: 1024
+
+cluster-embedding-model:
+  model-provider: local-embedding
+  model: bge-large-en-v1.5
+  dimension: 1024
+
+local-embedding-model:
+  model-provider: local-embedding
+  model: bge-large-en-v1.5
+  dimension: 1024
+
+local-embedding:
+  api_key: NONE
+  base_url: http://127.0.0.1:8009/v1
+
+# 各个模型提供商的API密钥和基础URL
+siliconflow:
+  api_key: SILICONFLOW_API_KEY
+  base_url: https://api.siliconflow.cn/v1
+
+openai:
+  api_key: OPENAI_API_KEY
+  base_url: https://api.openai.com/v1
+
+dashscope:
+  api_key: DASHSCOPE_API_KEY
+  base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+
+ark:
+  api_key: ARK_API_KEY
+  base_url: https://ark.cn-beijing.volces.com/api/v3
+
+deepseek:
+  api_key: DEEPSEEK_API_KEY
+  base_url: https://api.deepseek.com/v1
+
+glm:
+  api_key: GLM_API_KEY
+  base_url: https://open.bigmodel.cn/api/paas/v4
