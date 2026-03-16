@@ -1,5 +1,7 @@
 # SurveySmith
 
+[中文](../README.md)
+
 SurveySmith is an automated survey/report generation system for researchers. It covers the full pipeline of retrieval, reading & extraction, analysis, writing, and report synthesis with multi-agent collaboration and workflow orchestration.
 
 ## Overview

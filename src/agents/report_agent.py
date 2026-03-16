@@ -1,7 +1,7 @@
 from autogen_agentchat.agents import AssistantAgent
 
 from src.utils.log_utils import setup_logger
-from src.utils.tool_utils import handlerChunk
+from src.utils.tool_utils import handlerChunk, stream_with_retry
 from src.tasks.paper_search import PaperSearcher
 from src.core.state_models import State,ExecutionState
 from src.core.prompts import report_agent_prompt
@@ -9,6 +9,7 @@ from src.core.state_models import BackToFrontData
 from autogen_agentchat.base import TaskResult
 
 from src.core.model_client import create_default_client, create_report_model_client
+from src.core.config import config
 
 logger = setup_logger(__name__)
 
@@ -51,7 +52,12 @@ async def report_node(state: State) -> State:
         """
         is_thinking = None
         is_First = True
-        async for chunk in report_agent.run_stream(task = prompt):
+        async for chunk in stream_with_retry(
+            lambda: report_agent.run_stream(task=prompt),
+            max_retries=config.get_int("request.max_retries", 3),
+            base_delay=config.get_int("request.retry_delay", 1),
+            max_delay=10,
+        ):
             if is_First:
                 is_First = False
                 continue

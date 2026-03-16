@@ -5,6 +5,8 @@ from autogen_agentchat.messages import BaseAgentEvent, BaseChatMessage, TextMess
 from autogen_agentchat.base import TaskResult
 from src.core.state_models import BackToFrontData,ExecutionState
 import asyncio
+from src.utils.tool_utils import stream_with_retry
+from src.core.config import config
 
 
 async def parallel_writing_node(state: WritingState) -> Dict[str, Any]:
@@ -26,8 +28,13 @@ async def parallel_writing_node(state: WritingState) -> Dict[str, Any]:
             agent_sources = {"writing_agent", "retrieval_agent"}
             try:
                 task_group = create_writing_group()
-                task_group.reset()
-                async for chunk in task_group.run_stream(task=task_prompt):  # type: ignore
+                await task_group.reset()
+                async for chunk in stream_with_retry(
+                    lambda: task_group.run_stream(task=task_prompt),
+                    max_retries=config.get_int("request.max_retries", 3),
+                    base_delay=config.get_int("request.retry_delay", 1),
+                    max_delay=10,
+                ):
                     if isinstance(chunk, TaskResult):
                         continue
                     if chunk.source == "user":

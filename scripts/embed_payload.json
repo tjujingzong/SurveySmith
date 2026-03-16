@@ -1,0 +1,7 @@
+{
+  "input": ["hello world", "test"],
+  "model": "bge-large-en-v1.5",
+  "encoding_format": "float"
+}
+
+

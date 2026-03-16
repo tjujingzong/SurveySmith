@@ -1,5 +1,7 @@
 # SurveySmith
 
+[English](docs/README_en.md)
+
 SurveySmith 是一个面向研究者的自动化综述/调研报告生成系统，覆盖“检索-阅读抽取-分析-写作-报告汇总”的完整流程，支持多智能体协作与流程编排。
 
 ## 项目概览
@@ -7,8 +9,6 @@ SurveySmith 是一个面向研究者的自动化综述/调研报告生成系统�
 - 并行阅读与结构化抽取关键信息
 - 聚类与深度分析，生成研究趋势与洞见
 - 自动撰写并汇总为结构化报告
-
-英文版文档见 `docs/README_en.md`。
 
 ## 技术栈
 **后端**
@@ -36,12 +36,12 @@ cp .env.example .env
 填写 API Key，并按需修改 `src/core/models.yaml`。
 
 3. 启动后端
-   ```bash
-   poetry run python main.py
-   ```
+```bash
+poetry run python main.py
+```
 
 4. 启动本地嵌入服务（可选）
-   ```bash
+```bash
 uvicorn embedding_server:app --host 0.0.0.0 --port 8009
 ```
 

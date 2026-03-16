@@ -29,11 +29,11 @@ embedding-model:
 # 若不配置，将回退到 default-model
 reading-model:
   model-provider: siliconflow
-  model: Qwen/Qwen3.5-35B-A3B
+  model: Pro/zai-org/GLM-4.7
 
 writing-model:
   model-provider: siliconflow
-  model: Qwen/Qwen3.5-35B-A3B
+  model: Pro/zai-org/GLM-4.7
 
 chroma-embedding-model:
   model-provider: local-embedding

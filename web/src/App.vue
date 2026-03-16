@@ -9,15 +9,29 @@
         rows="5"
         class="input-textarea"
       ></textarea>  
-      
+
       <div class="input-actions">
-        <button 
-          class="btn-submit"
-          @click="submitRequest" 
-          :disabled="isSubmitting"
-        >
-          {{ isSubmitting ? '处理中...' : '提交' }}
-        </button>
+        <div class="input-actions-left">
+          <button 
+            class="btn-submit"
+            @click="submitRequest" 
+            :disabled="isSubmitting"
+          >
+            {{ isSubmitting ? '处理中...' : '提交' }}
+          </button>
+
+          <div class="max-papers-control">
+            <label for="maxPapers">论文数量</label>
+            <input
+              id="maxPapers"
+              type="number"
+              min="1"
+              max="200"
+              v-model.number="maxPapers"
+              :disabled="isSubmitting"
+            />
+          </div>
+        </div>
         
         <div class="knowledge-selector">
           <button 
@@ -118,6 +132,7 @@ const steps = ref([])
 const reportContent = ref('')
 const eventSource = ref(null)
 const isReviewing = ref(false)
+const maxPapers = ref(50)
 const showSelectModal = ref(false)
 const selectedDatabase = ref(null)
 
@@ -172,7 +187,8 @@ const submitRequest = () => {
   reportContent.value = ''
   
   // 初始化SSE连接
-  eventSource.value = new EventSource(`/api/research?query=${encodeURIComponent(userInput.value)}`)
+  const maxPapersValue = Number.isFinite(maxPapers.value) && maxPapers.value > 0 ? maxPapers.value : 50
+  eventSource.value = new EventSource(`/api/research?query=${encodeURIComponent(userInput.value)}&max_papers=${encodeURIComponent(maxPapersValue)}`)
 
   //   let apiUrl = `/api/research?query=${encodeURIComponent(userInput.value)}`
   // if (dbId) {
@@ -502,6 +518,44 @@ h1 {
   align-items: center;
   gap: clamp(10px, 2vw, 20px);
   flex-wrap: wrap;
+}
+
+.input-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.max-papers-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #2c3e50;
+}
+
+.max-papers-control label {
+  font-weight: 500;
+}
+
+.max-papers-control input {
+  width: 90px;
+  padding: 6px 10px;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.max-papers-control input:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+}
+
+.max-papers-control input:disabled {
+  background: #f8f9fa;
+  cursor: not-allowed;
 }
 
 .btn-submit {

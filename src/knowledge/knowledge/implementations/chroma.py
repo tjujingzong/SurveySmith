@@ -4,6 +4,8 @@ import traceback
 from typing import Any, Optional, Union, List
 from pathlib import Path
 
+import requests
+
 import chromadb
 from chromadb.config import Settings
 from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
@@ -112,6 +114,45 @@ class ChromaKB(KnowledgeBase):
     def _get_embedding_function(self, embed_info: dict):
         """获取 embedding 函数"""
         config_dict = get_embedding_config(embed_info)
+
+        api_base = str(config_dict["base_url"] or "").rstrip("/")
+        api_key = str(config_dict["api_key"] or "")
+
+        # If we're using the local embedding server, avoid OpenAI SDK/httpx entirely.
+        # This prevents Windows/system proxy settings from hijacking localhost traffic.
+        if api_base.startswith("http://127.0.0.1") or api_base.startswith("http://localhost"):
+            class LocalEmbeddingFunction:
+                def __init__(self, base_url: str, model_name: str):
+                    self.base_url = base_url.rstrip("/")
+                    self.model_name = model_name
+
+                def __call__(self, input: OneOrMany[str]) -> list[list[float]]:
+                    # Chroma passes a list[str] for documents.
+                    if isinstance(input, str):
+                        texts = [input]
+                    else:
+                        texts = list(input)
+
+                    # base_url already includes /v1 in our config
+                    url = f"{self.base_url}/embeddings"
+                    resp = requests.post(
+                        url,
+                        json={"input": texts, "model": self.model_name},
+                        timeout=120,
+                        proxies={"http": None, "https": None},
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                    return [item["embedding"] for item in data["data"]]
+
+            return LocalEmbeddingFunction(api_base, config_dict["model"])
+
+        # IMPORTANT (Windows/Corp network common pitfall):
+        # The OpenAI SDK uses httpx, which respects proxy env vars by default.
+        # If HTTP(S)_PROXY is set and NO_PROXY doesn't include localhost,
+        # requests may be routed through a proxy and fail with 502.
+        os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
+        os.environ.setdefault("no_proxy", "127.0.0.1,localhost")
 
         return OpenAIEmbeddingFunction(
             model_name=config_dict["model"],

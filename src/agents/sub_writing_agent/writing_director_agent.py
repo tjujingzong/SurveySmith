@@ -7,9 +7,10 @@ from src.core.state_models import ExecutionState
 from typing import Dict, Any, List
 
 from src.utils.log_utils import setup_logger
-from src.utils.tool_utils import handlerChunk
+from src.utils.tool_utils import handlerChunk, stream_with_retry
 
 from src.core.model_client import create_default_client, create_subwriting_writing_director_model_client
+from src.core.config import config
 from autogen_agentchat.base import TaskResult
 
 
@@ -71,7 +72,12 @@ async def writing_director_node(state: WritingState) -> Dict[str, Any]:
         # response = await writing_director_agent.run(task = prompt)
         is_thinking = None
         is_first = True
-        async for chunk in writing_director_agent.run_stream(task = prompt):
+        async for chunk in stream_with_retry(
+            lambda: writing_director_agent.run_stream(task=prompt),
+            max_retries=config.get_int("request.max_retries", 3),
+            base_delay=config.get_int("request.retry_delay", 1),
+            max_delay=10,
+        ):
             if is_first:
                 is_first = False
                 continue

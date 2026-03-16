@@ -3,9 +3,51 @@ from autogen_core.models import ModelInfo
 from .config import config
 from src.utils.log_utils import setup_logger
 from openai import OpenAI
+import httpx
+import asyncio
+from typing import Any, Optional
 
 
 logger = setup_logger(__name__)
+
+
+class RetryingChatCompletionClient:
+    """
+    A thin wrapper around AutoGen's OpenAIChatCompletionClient that retries on 429.
+
+    Motivation:
+    - Many providers (e.g. GLM/SiliconFlow) return 429 when rate-limited.
+    - Without retry, the whole workflow fails immediately.
+    """
+
+    def __init__(self, inner: OpenAIChatCompletionClient, retry_interval_s: int = 60, max_retries: int = 5):
+        self._inner = inner
+        self._retry_interval_s = retry_interval_s
+        self._max_retries = max_retries
+
+    async def create(self, *args: Any, **kwargs: Any):
+        last_exc: Optional[BaseException] = None
+        for attempt in range(self._max_retries + 1):
+            try:
+                return await self._inner.create(*args, **kwargs)
+            except Exception as e:  # noqa: BLE001
+                # openai.RateLimitError is the common case; some providers surface 429 via status_code too.
+                status_code = getattr(e, "status_code", None)
+                is_429 = e.__class__.__name__ == "RateLimitError" or status_code == 429
+                if not is_429 or attempt >= self._max_retries:
+                    raise
+                last_exc = e
+                logger.warning(
+                    f"LLM rate-limited (429). Waiting {self._retry_interval_s}s then retrying "
+                    f"({attempt + 1}/{self._max_retries})..."
+                )
+                await asyncio.sleep(self._retry_interval_s)
+        # Should not reach here
+        raise last_exc  # type: ignore[misc]
+
+    def __getattr__(self, name: str):
+        # Delegate other attributes/methods to the inner client.
+        return getattr(self._inner, name)
 
 class ModelClient:
     """OpenAIChatCompletionClient的封装类，简化模型客户端的创建和配置"""
@@ -69,13 +111,18 @@ class ModelClient:
             structured_output=structured_output
         )
         
-        # 创建并返回客户端实例
-        return OpenAIChatCompletionClient(
+        # 创建客户端实例
+        inner = OpenAIChatCompletionClient(
             model=model,
             api_key=api_key,
             base_url=base_url,
             model_info=model_info
         )
+
+        # Global retry for 429 to avoid aborting the whole workflow.
+        retry_interval_s = int(config.get("RATE_LIMIT_RETRY_INTERVAL_S", 60))
+        max_retries = int(config.get("RATE_LIMIT_MAX_RETRIES", 5))
+        return RetryingChatCompletionClient(inner, retry_interval_s=retry_interval_s, max_retries=max_retries)
 
     @staticmethod
     def create_embedding_client(
@@ -96,11 +143,17 @@ class ModelClient:
         if not base_url:
             raise ValueError(f"未指定API基础URL，请在参数中提供或在配置文件中设置{provider}.base_url")
 
-        client = OpenAI(
-                api_key=api_key,
-                base_url=base_url
+        # 为了避免在本地/自建服务场景下被系统代理劫持（返回 502 等），
+        # 当 base_url 指向 127.0.0.1/localhost 时，禁用 httpx 对系统环境的自动代理读取。
+        http_client = None
+        if str(base_url).startswith("http://127.0.0.1") or str(base_url).startswith("http://localhost"):
+            http_client = httpx.Client(trust_env=False, timeout=60.0)
+
+        return OpenAI(
+            api_key=api_key,
+            base_url=base_url,
+            http_client=http_client,
         )
-        return client
 
 
 def create_model_client(client_type: str) -> OpenAIChatCompletionClient:

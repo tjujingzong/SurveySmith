@@ -26,9 +26,12 @@ from src.agents.sub_analyse_agent.global_analyse_agent import GlobalanalyseAgent
 from src.core.model_client import create_default_client
 from src.core.state_models import BackToFrontData
 import json
+from json_repair import repair_json
 
 from src.core.state_models import State,ExecutionState
 from autogen_core import message_handler
+from src.utils.tool_utils import run_with_retry
+from src.core.config import config
 
 logger = setup_logger(__name__)
 # BaseChatAgent
@@ -87,13 +90,30 @@ class AnalyseAgent(BaseChatAgent):
         """
         # 1. 调用聚类智能体进行论文聚类
         await self.state_queue.put(BackToFrontData(step=ExecutionState.ANALYZING,state="thinking",data="正在进行论文聚类分析\n"))
-        cluster_results = await self.cluster_agent.run(message)
+        cluster_results = await run_with_retry(
+            lambda: self.cluster_agent.run(message),
+            max_retries=config.get_int("request.max_retries", 3),
+            base_delay=config.get_int("request.retry_delay", 1),
+            max_delay=10,
+        )
         await self.state_queue.put(BackToFrontData(step=ExecutionState.ANALYZING,state="thinking",data=f"论文聚类分析完成，共形成 {len(cluster_results)} 个聚类\n"))
 
         # 2. 调用深度分析智能体分析每个聚类的论文
         deep_analysis_results = []
         await self.state_queue.put(BackToFrontData(step=ExecutionState.ANALYZING,state="thinking",data="正在进行论文深度分析\n"))
-        deep_analysis_results = await asyncio.gather(*[self.deep_analyse_agent.run(cluster) for cluster in cluster_results])
+        max_retries = config.get_int("request.max_retries", 3)
+        retry_delay = config.get_int("request.retry_delay", 1)
+        deep_analysis_results = await asyncio.gather(
+            *[
+                run_with_retry(
+                    lambda cluster=cluster: self.deep_analyse_agent.run(cluster),
+                    max_retries=max_retries,
+                    base_delay=retry_delay,
+                    max_delay=10,
+                )
+                for cluster in cluster_results
+            ]
+        )
         await self.state_queue.put(BackToFrontData(step=ExecutionState.ANALYZING,state="thinking",data="论文深度分析完成\n"))
         
         # 3. 调用全局分析智能体生成整体分析报告
@@ -142,7 +162,7 @@ async def analyse_node(state: State) -> State:
         # 尝试解析 JSON 并只提取 global_analyse 字段发送给前端，避免显示杂乱的 JSON 数据
         display_content = analyse_results
         try:
-            data_obj = json.loads(analyse_results)
+            data_obj = json.loads(repair_json(analyse_results))
             if isinstance(data_obj, dict) and "global_analyse" in data_obj:
                  display_content = data_obj["global_analyse"]
         except Exception:

@@ -70,7 +70,7 @@ class PaperAgentState(BaseModel):
     frontend_data: Optional[BackToFrontData] = Field(default=None, description="前端展示数据")
     agent_logs: Dict[str, str] = Field(default_factory=dict, description="各智能体执行日志，key为智能体名称")
     user_request: str = Field(description="用户的原始输入请求")
-    max_papers: int = Field(default=50, description="最大论文数量")
+    max_papers: int = Field(default=3, description="最大论文数量（可由前端传入）")
     
     # 执行状态
     current_step: ExecutionState = Field(default=ExecutionState.INITIALIZING, description="当前执行步骤")

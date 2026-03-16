@@ -12,6 +12,8 @@ from src.knowledge.knowledge import knowledge_base
 from src.core.config import config
 import re, json, ast
 import asyncio
+from json_repair import repair_json
+from src.utils.tool_utils import run_with_retry
 
 logger = setup_logger(__name__)
 
@@ -143,7 +145,19 @@ async def reading_node(state: State) -> State:
 
     # 将papers合理分割成多个任务，交给多个read_agent并行执行，最后合并结果
     # 并行执行任务，使用asyncio.gather
-    results = await asyncio.gather(*[read_agent.run(task=str(paper)) for paper in papers])
+    max_retries = config.get_int("request.max_retries", 3)
+    retry_delay = config.get_int("request.retry_delay", 1)
+    results = await asyncio.gather(
+        *[
+            run_with_retry(
+                lambda paper=paper: read_agent.run(task=str(paper)),
+                max_retries=max_retries,
+                base_delay=retry_delay,
+                max_delay=10,
+            )
+            for paper in papers
+        ]
+    )
 
     # 合并结果
     extracted_papers = ExtractedPapersData()
@@ -171,8 +185,8 @@ async def reading_node(state: State) -> State:
                 clean_content = re.sub(r"^```(?:json)?\s*", "", clean_content)
                 clean_content = re.sub(r"\s*```$", "", clean_content)
             try:
-                data = json.loads(clean_content)
-            except json.JSONDecodeError:
+                data = json.loads(repair_json(clean_content))
+            except Exception:
                 try:
                     data = ast.literal_eval(clean_content)
                 except Exception:

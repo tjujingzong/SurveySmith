@@ -36,7 +36,7 @@ async def send_input(data: dict):
     return JSONResponse({"status": 200, "msg": "已收到人工输入"})
 
 @app.get('/api/research')
-async def research_stream(query: str):
+async def research_stream(query: str, max_papers: int = 50):
     from src.agents.orchestrator import PaperAgentOrchestrator
     from src.core.state_models import State,ExecutionState
     async def event_generator():
@@ -51,7 +51,7 @@ async def research_stream(query: str):
     orchestrator = PaperAgentOrchestrator(state_queue = state_queue)
     
     # 启动异步任务
-    asyncio.create_task(orchestrator.run(user_request=query))
+    asyncio.create_task(orchestrator.run(user_request=query, max_papers=max_papers))
 
     return event_source
 
